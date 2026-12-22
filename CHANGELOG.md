@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+### Fixed
+
+* Decoding a `Vec` with a huge length prefix returns an error instead of panicking or aborting on allocation
+
 ### Changed
 
 ### Removed

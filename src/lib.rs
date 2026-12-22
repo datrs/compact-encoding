@@ -988,7 +988,7 @@ impl CompactEncoding for Vec<String> {
         Self: Sized,
     {
         let (len, mut rest) = decode_usize(buffer)?;
-        let mut out = Vec::with_capacity(len);
+        let mut out = vec_with_bounded_capacity(len, rest);
         for _ in 0..len {
             let result = String::decode(rest)?;
             out.push(result.0);
@@ -1110,9 +1110,14 @@ fn encode_vec<'a, T: CompactEncoding + Sized>(
     Ok(rest)
 }
 
+/// The length prefix is untrusted, so never reserve more memory than there is input left to decode.
+fn vec_with_bounded_capacity<T>(len: usize, remaining: &[u8]) -> Vec<T> {
+    Vec::with_capacity(len.min(remaining.len() / std::mem::size_of::<T>().max(1)))
+}
+
 fn decode_vec<T: CompactEncoding + Sized>(buffer: &[u8]) -> Result<(Vec<T>, &[u8]), EncodingError> {
     let (len, mut rest) = decode_usize(buffer)?;
-    let mut out = Vec::with_capacity(len);
+    let mut out = vec_with_bounded_capacity(len, rest);
     for _ in 0..len {
         let res = <T as CompactEncoding>::decode(rest)?;
         out.push(res.0);
@@ -1196,7 +1201,7 @@ impl VecEncodable for u32 {
         Self: Sized,
     {
         let (len, mut rest) = decode_usize(buffer)?;
-        let mut out = Vec::with_capacity(len);
+        let mut out = vec_with_bounded_capacity(len, rest);
 
         for _ in 0..len {
             let result = decode_u32(rest)?;
@@ -1458,5 +1463,18 @@ mod test {
 
         assert_eq!(&*vec_buf, &*slice_buf);
         Ok(())
+    }
+
+    #[test]
+    fn huge_length_prefix_is_an_error() {
+        // Without data to back it up, u64::MAX used to panic and 2^40 used to abort the process
+        let u64_max = [0xff; 9];
+        let two_pow_40 = [0xff, 0, 0, 0, 0, 0, 1, 0, 0];
+        for buf in [u64_max, two_pow_40] {
+            assert!(Vec::<u32>::decode(&buf).is_err());
+            assert!(Vec::<String>::decode(&buf).is_err());
+            assert!(Vec::<Vec<u8>>::decode(&buf).is_err());
+            assert!(Vec::<[u8; 32]>::decode(&buf).is_err());
+        }
     }
 }
