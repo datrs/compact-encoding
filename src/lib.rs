@@ -263,7 +263,7 @@ pub trait VecEncodable<Decode = Self>: CompactEncoding<Decode> {
     /// Encode `vec` to `buffer`
     fn vec_encode<'a>(vec: &[Self], buffer: &'a mut [u8]) -> Result<&'a mut [u8], EncodingError>
     where
-        Self: Sized + CompactEncoding,
+        Self: Sized,
     {
         encode_vec(vec, buffer)
     }
@@ -1099,13 +1099,13 @@ impl CompactEncoding for Ipv6Addr {
     }
 }
 
-fn encode_vec<'a, T: CompactEncoding + Sized>(
+fn encode_vec<'a, T: CompactEncoding<D>, D>(
     vec: &[T],
     buffer: &'a mut [u8],
 ) -> Result<&'a mut [u8], EncodingError> {
     let mut rest = encode_usize_var(&vec.len(), buffer)?;
     for x in vec {
-        rest = <T as CompactEncoding>::encode(x, rest)?;
+        rest = x.encode(rest)?;
     }
     Ok(rest)
 }
@@ -1153,18 +1153,14 @@ where
     }
 
     fn encode<'a>(&self, buffer: &'a mut [u8]) -> Result<&'a mut [u8], EncodingError> {
-        let mut rest = encode_usize_var(&self.len(), buffer)?;
-        for x in *self {
-            rest = x.encode(rest)?;
-        }
-        Ok(rest)
+        T::vec_encode(self, buffer)
     }
 
     fn decode(buffer: &[u8]) -> Result<(Vec<D>, &[u8]), EncodingError>
     where
         D: Sized,
     {
-        decode_vec(buffer)
+        T::vec_decode(buffer)
     }
 }
 
@@ -1476,5 +1472,21 @@ mod test {
             assert!(Vec::<Vec<u8>>::decode(&buf).is_err());
             assert!(Vec::<[u8; 32]>::decode(&buf).is_err());
         }
+    }
+
+    #[test]
+    fn u32_slice_and_vec_encode_identically() -> Result<(), EncodingError> {
+        let vec = vec![1_u32, 300];
+        let slice = vec.as_slice();
+
+        let buf = vec.to_encoded_bytes()?;
+        // What the JavaScript implementation's `uint32array` encodes
+        assert_eq!(&*buf, &[2, 1, 0, 0, 0, 44, 1, 0, 0]);
+        assert_eq!(slice.to_encoded_bytes()?, buf);
+
+        let (decoded, rest) = <&[u32] as CompactEncoding<Vec<u32>>>::decode(&buf)?;
+        assert!(rest.is_empty());
+        assert_eq!(decoded, vec);
+        Ok(())
     }
 }
