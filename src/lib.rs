@@ -1489,4 +1489,18 @@ mod test {
         assert_eq!(decoded, vec);
         Ok(())
     }
+
+    #[test]
+    // Regression test for #6. The default encoding for `&[u32]` should have been fixed width,
+    // but the elements were encoded as varints, so a value needing more than 4 varint bytes
+    // (65536 -> a 0xfe marker plus a u32) overruns the buffer that `encoded_size` reserves.
+    fn u32_slice_encodes_values_wider_than_u16() -> Result<(), EncodingError> {
+        let vec = vec![65536_u32];
+        let slice = vec.as_slice();
+
+        let encoded_slice = slice.to_encoded_bytes()?;
+        assert_eq!(&*encoded_slice, &[1, 0, 0, 1, 0]);
+        assert_eq!(encoded_slice, vec.to_encoded_bytes()?);
+        Ok(())
+    }
 }
