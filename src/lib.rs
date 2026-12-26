@@ -263,7 +263,7 @@ pub trait VecEncodable<Decode = Self>: CompactEncoding<Decode> {
     /// Encode `vec` to `buffer`
     fn vec_encode<'a>(vec: &[Self], buffer: &'a mut [u8]) -> Result<&'a mut [u8], EncodingError>
     where
-        Self: Sized + CompactEncoding,
+        Self: Sized,
     {
         encode_vec(vec, buffer)
     }
@@ -988,7 +988,7 @@ impl CompactEncoding for Vec<String> {
         Self: Sized,
     {
         let (len, mut rest) = decode_usize(buffer)?;
-        let mut out = Vec::with_capacity(len);
+        let mut out = vec_with_bounded_capacity(len, rest);
         for _ in 0..len {
             let result = String::decode(rest)?;
             out.push(result.0);
@@ -1099,20 +1099,25 @@ impl CompactEncoding for Ipv6Addr {
     }
 }
 
-fn encode_vec<'a, T: CompactEncoding + Sized>(
+fn encode_vec<'a, T: CompactEncoding<D>, D>(
     vec: &[T],
     buffer: &'a mut [u8],
 ) -> Result<&'a mut [u8], EncodingError> {
     let mut rest = encode_usize_var(&vec.len(), buffer)?;
     for x in vec {
-        rest = <T as CompactEncoding>::encode(x, rest)?;
+        rest = x.encode(rest)?;
     }
     Ok(rest)
 }
 
+/// The length prefix is untrusted, so never reserve more memory than there is input left to decode.
+fn vec_with_bounded_capacity<T>(len: usize, remaining: &[u8]) -> Vec<T> {
+    Vec::with_capacity(len.min(remaining.len() / std::mem::size_of::<T>().max(1)))
+}
+
 fn decode_vec<T: CompactEncoding + Sized>(buffer: &[u8]) -> Result<(Vec<T>, &[u8]), EncodingError> {
     let (len, mut rest) = decode_usize(buffer)?;
-    let mut out = Vec::with_capacity(len);
+    let mut out = vec_with_bounded_capacity(len, rest);
     for _ in 0..len {
         let res = <T as CompactEncoding>::decode(rest)?;
         out.push(res.0);
@@ -1148,18 +1153,14 @@ where
     }
 
     fn encode<'a>(&self, buffer: &'a mut [u8]) -> Result<&'a mut [u8], EncodingError> {
-        let mut rest = encode_usize_var(&self.len(), buffer)?;
-        for x in *self {
-            rest = x.encode(rest)?;
-        }
-        Ok(rest)
+        T::vec_encode(self, buffer)
     }
 
     fn decode(buffer: &[u8]) -> Result<(Vec<D>, &[u8]), EncodingError>
     where
         D: Sized,
     {
-        decode_vec(buffer)
+        T::vec_decode(buffer)
     }
 }
 
@@ -1196,7 +1197,7 @@ impl VecEncodable for u32 {
         Self: Sized,
     {
         let (len, mut rest) = decode_usize(buffer)?;
-        let mut out = Vec::with_capacity(len);
+        let mut out = vec_with_bounded_capacity(len, rest);
 
         for _ in 0..len {
             let result = decode_u32(rest)?;
@@ -1457,6 +1458,49 @@ mod test {
         let slice_buf = slice_input.to_encoded_bytes()?;
 
         assert_eq!(&*vec_buf, &*slice_buf);
+        Ok(())
+    }
+
+    #[test]
+    fn huge_length_prefix_is_an_error() {
+        // Without data to back it up, u64::MAX used to panic and 2^40 used to abort the process
+        let u64_max = [0xff; 9];
+        let two_pow_40 = [0xff, 0, 0, 0, 0, 0, 1, 0, 0];
+        for buf in [u64_max, two_pow_40] {
+            assert!(Vec::<u32>::decode(&buf).is_err());
+            assert!(Vec::<String>::decode(&buf).is_err());
+            assert!(Vec::<Vec<u8>>::decode(&buf).is_err());
+            assert!(Vec::<[u8; 32]>::decode(&buf).is_err());
+        }
+    }
+
+    #[test]
+    fn u32_slice_and_vec_encode_identically() -> Result<(), EncodingError> {
+        let vec = vec![1_u32, 300];
+        let slice = vec.as_slice();
+
+        let buf = vec.to_encoded_bytes()?;
+        // What the JavaScript implementation's `uint32array` encodes
+        assert_eq!(&*buf, &[2, 1, 0, 0, 0, 44, 1, 0, 0]);
+        assert_eq!(slice.to_encoded_bytes()?, buf);
+
+        let (decoded, rest) = <&[u32] as CompactEncoding<Vec<u32>>>::decode(&buf)?;
+        assert!(rest.is_empty());
+        assert_eq!(decoded, vec);
+        Ok(())
+    }
+
+    #[test]
+    // Regression test for #6. The default encoding for `&[u32]` should have been fixed width,
+    // but the elements were encoded as varints, so a value needing more than 4 varint bytes
+    // (65536 -> a 0xfe marker plus a u32) overruns the buffer that `encoded_size` reserves.
+    fn u32_slice_encodes_values_wider_than_u16() -> Result<(), EncodingError> {
+        let vec = vec![65536_u32];
+        let slice = vec.as_slice();
+
+        let encoded_slice = slice.to_encoded_bytes()?;
+        assert_eq!(&*encoded_slice, &[1, 0, 0, 1, 0]);
+        assert_eq!(encoded_slice, vec.to_encoded_bytes()?);
         Ok(())
     }
 }
