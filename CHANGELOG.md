@@ -13,6 +13,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+### Changed
+
+### Removed
+
+
+
+## [2.3.1] - 2026-12-27
+
+### Added
+
+### Fixed
+
 * Decoding a `Vec` with a huge length prefix returns an error instead of panicking or aborting on allocation
 * `&[u32]` encodes and decodes with fixed width elements like `Vec<u32>`, instead of variable width elements in an oversized buffer. This changes the encoded bytes, so data encoded from a `&[u32]` by 2.2.0 or 2.3.0 won't decode correctly. Thank you [@ayooooo123](https://github.com/ayooooo123)!
 
@@ -76,7 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 <!-- next-url -->
-[Unreleased]: https://github.com/datrs/compact-encoding/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/datrs/compact-encoding/compare/v2.3.1...HEAD
+[2.3.1]: https://github.com/datrs/compact-encoding/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/datrs/compact-encoding/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/datrs/compact-encoding/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/datrs/compact-encoding/compare/v2.1.0...v2.1.0
