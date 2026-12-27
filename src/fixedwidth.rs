@@ -34,8 +34,8 @@
 //! ```
 
 use crate::{
-    decode_u32, decode_u64, encode_u32, encode_u64, CompactEncoding, EncodingError, U32_SIZE,
-    U64_SIZE,
+    CompactEncoding, EncodingError, U32_SIZE, U64_SIZE, decode_u32, decode_u64, encode_u32,
+    encode_u64,
 };
 
 /// Implents functionality needed to encode unisegned integrer in a fixed width way with

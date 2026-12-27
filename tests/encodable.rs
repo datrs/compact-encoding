@@ -1,4 +1,4 @@
-use compact_encoding::{create_buffer, map_decode, map_encode, CompactEncoding, EncodingError};
+use compact_encoding::{CompactEncoding, EncodingError, create_buffer, map_decode, map_encode};
 
 // The max value for 1 byte length is 252
 const MAX_ONE_BYTE_UINT: u8 = 252;

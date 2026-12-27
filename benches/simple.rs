@@ -1,7 +1,7 @@
 use std::time::Instant;
 
-use compact_encoding::{map_decode, map_encode, sum_encoded_size, CompactEncoding, EncodingError};
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use compact_encoding::{CompactEncoding, EncodingError, map_decode, map_encode, sum_encoded_size};
+use criterion::{Criterion, black_box, criterion_group, criterion_main};
 
 const U32_VALUE: u32 = 0xF0E1D2C3;
 const STR_VALUE: &str = "foo";
