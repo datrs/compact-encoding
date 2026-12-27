@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+### Fixed
+
+* Decoding a `Vec` with a huge length prefix returns an error instead of panicking or aborting on allocation
+* `&[u32]` encodes and decodes with fixed width elements like `Vec<u32>`, instead of variable width elements in an oversized buffer
+
 ### Changed
 
 ### Removed
