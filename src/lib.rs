@@ -1110,9 +1110,10 @@ fn encode_vec<'a, T: CompactEncoding<D>, D>(
     Ok(rest)
 }
 
-/// The length prefix is untrusted, so never reserve more memory than there is input left to decode.
-fn vec_with_bounded_capacity<T>(len: usize, remaining: &[u8]) -> Vec<T> {
-    Vec::with_capacity(len.min(remaining.len() / std::mem::size_of::<T>().max(1)))
+/// The length prefix is untrusted, so cap the initial element count at the number of bytes in `rest`.
+/// This does not cap the allocation in bytes: an element can take more memory than its encoding.
+fn vec_with_bounded_capacity<T>(len: usize, rest: &[u8]) -> Vec<T> {
+    Vec::with_capacity(len.min(rest.len()))
 }
 
 fn decode_vec<T: CompactEncoding + Sized>(buffer: &[u8]) -> Result<(Vec<T>, &[u8]), EncodingError> {
@@ -1472,6 +1473,24 @@ mod test {
             assert!(Vec::<Vec<u8>>::decode(&buf).is_err());
             assert!(Vec::<[u8; 32]>::decode(&buf).is_err());
         }
+    }
+
+    #[test]
+    fn initial_capacity_is_the_smaller_of_length_prefix_and_input() -> Result<(), EncodingError> {
+        // Varints: each element is one byte encoded, but four bytes as a `u32`
+        let buf = [3, 1, 2, 252];
+        let (len, rest) = decode_usize(&buf)?;
+        assert_eq!(vec_with_bounded_capacity::<u32>(len, rest).capacity(), 3);
+        assert_eq!(decode_vec::<u32>(&buf)?, (vec![1, 2, 252], &[][..]));
+
+        // Data after the vec does not raise the capacity
+        assert_eq!(vec_with_bounded_capacity::<u32>(3, &[0; 64]).capacity(), 3);
+        // A length prefix larger than the input does not either
+        assert_eq!(
+            vec_with_bounded_capacity::<u32>(usize::MAX, &[0; 3]).capacity(),
+            3
+        );
+        Ok(())
     }
 
     #[test]
