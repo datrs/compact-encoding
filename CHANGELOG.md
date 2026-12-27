@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 * Decoding a `Vec` with a huge length prefix returns an error instead of panicking or aborting on allocation
-* `&[u32]` encodes and decodes with fixed width elements like `Vec<u32>`, instead of variable width elements in an oversized buffer
+* `&[u32]` encodes and decodes with fixed width elements like `Vec<u32>`, instead of variable width elements in an oversized buffer. This changes the encoded bytes, so data encoded from a `&[u32]` by 2.2.0 or 2.3.0 won't decode correctly. Thank you [@ayooooo123](https://github.com/ayooooo123)!
 
 ### Changed
 
@@ -26,8 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-* Implement `CompactEncoding` for `bool`, encoded in one byte, where any byte other than 1 decodes as `false`
-* Implement `CompactEncoding` for `i32` and `i64`, zig-zag encoded as a variable width uint like `int` of the JavaScript implementation
+* Implement `CompactEncoding` for `bool`, encoded in one byte, where any byte other than 1 decodes as `false`. Thank you [@kasperisager](https://github.com/kasperisager)!
+* Implement `CompactEncoding` for `i32` and `i64`, zig-zag encoded as a variable width uint like `int` of the JavaScript implementation. Thank you [@kasperisager](https://github.com/kasperisager)!
 
 ### Fixed
 
